@@ -5,6 +5,7 @@ import 'package:persistent_bottom_nav_bar/persistent_bottom_nav_bar.dart';
 import '../Cadastro/EscolhaAcesso.dart';
 import '../../home.dart';
 import '../Cadastro/Login.dart';
+import '../Details/CalendarioVoluntario.dart';
 
 class NavBarMain extends StatefulWidget {
   const NavBarMain({super.key});
@@ -19,7 +20,7 @@ class _NavBarMainState extends State<NavBarMain> {
   List<Widget> _buildScreens() {
     return [
       const HomePage(),
-      const Login(),
+      const CalendarioVoluntario(),
       const EscolhaAcesso(),
     ];
   }
@@ -33,8 +34,8 @@ class _NavBarMainState extends State<NavBarMain> {
         inactiveColorPrimary: Colors.grey,
       ),
       PersistentBottomNavBarItem(
-        icon: const Icon(Icons.notification_important),
-        title: ("Notification"),
+        icon: const Icon(Icons.calendar_month),
+        title: ("Calendario Voluntario"),
         activeColorPrimary: const Color(0xFF3C1F1A),
         inactiveColorPrimary: Colors.grey,
       ),

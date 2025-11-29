@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart'; // Certifique-se que o arquivo da home tem esse nome
 import 'Telas/Utils/app_colors.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'Telas/Cadastro/EscolhaAcesso.dart';
 import 'home.dart';
@@ -8,6 +9,9 @@ import 'Telas/Cadastro/Login.dart';
 import 'Telas/Utils/Navbar.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  initializeDateFormatting('pt_BR', null);
   runApp(const MyApp());
 }
 

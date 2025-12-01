@@ -1,241 +1,229 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart'; // ⭐️ Adicionado: Para abrir o mapa
 
-import '../../models/center_model.dart';
-import '../../Database/centers_data.dart';
+import '../Utils/app_colors.dart';
+import '../../../models/center_model.dart'; // Seu CenterModel original
 
 class CenterDetailPage extends StatelessWidget {
-  final int centerIndex;
+  final String centerId;
 
-  const CenterDetailPage({
-    super.key,
-    required this.centerIndex,
-  });
+  const CenterDetailPage({super.key, required this.centerId});
+
+  // Função para abrir o Google Maps
+  Future<void> _openMap(GeoPoint location, BuildContext context) async {
+    final lat = location.latitude;
+    final lng = location.longitude;
+
+    // URL padrão para abrir o Google Maps com coordenadas
+    final url = Uri.parse("https://www.google.com/maps/search/?api=1&query=$lat,$lng");
+
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível abrir o mapa.')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final CenterDetailModel center = centersData[centerIndex];
-
-    const Color headerBlue = Color(0xFF7CA6C5);
-    const Color footerBrown = Color(0xFFC7845E);
-    const Color contentWhite = Colors.white;
-
     return Scaffold(
-      backgroundColor: headerBlue,
-      appBar: AppBar(
-        backgroundColor: headerBlue,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Icon(Icons.change_history, size: 40, color: Colors.white),
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.only(top: 10),
-              decoration: const BoxDecoration(
-                color: contentWhite,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
+      backgroundColor: AppColors.headerBlue,
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection("coletas")
+            .doc(centerId)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            );
+          }
+
+          if (!snapshot.data!.exists) {
+            return const Center(
+              child: Text(
+                "Centro não encontrado.",
+                style: TextStyle(color: Colors.white, fontSize: 18),
               ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(20.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Título
-                            Text(
-                              center.name,
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 15),
+            );
+          }
 
-                            // Imagem
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(15),
-                              child: SizedBox(
-                                height: 200,
-                                width: double.infinity,
-                                child: Image.asset(
-                                  center.image,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      color: Colors.grey[300],
-                                      child: const Center(
-                                        child: Icon(Icons.broken_image,
-                                            color: Colors.grey),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
+          final data = snapshot.data!.data() as Map<String, dynamic>;
 
-                            // Descrição
-                            const Text(
-                              "Sobre o local",
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              center.description,
-                              style: const TextStyle(
-                                  fontSize: 15,
-                                  height: 1.4,
-                                  color: Colors.black54),
-                            ),
-                            const SizedBox(height: 20),
+          final center = CenterModel.fromFirestore(data, snapshot.data!.id);
 
-                            // Como doar
-                            const Text(
-                              "Como Doar",
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              "Para contribuir, basta separar os itens em bom estado e entregar no nosso ponto de arrecadação.",
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  height: 1.4,
-                                  color: Colors.black54),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Footer com mapa
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(25),
-                        decoration: const BoxDecoration(
-                          color: footerBrown,
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(20),
-                            topRight: Radius.circular(20),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              "Localização",
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18),
-                            ),
-                            const SizedBox(height: 15),
-
-                            // MAPA (flutter_map 8.2.2)
-                            Container(
-                              height: 200,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(15),
-                                border: Border.all(
-                                    color: Colors.white, width: 2),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(13),
-                                child: FlutterMap(
-                                  options: MapOptions(
-                                    initialCenter:
-                                        LatLng(center.lat, center.lng),
-                                    initialZoom: 15,
-                                    interactionOptions:
-                                        const InteractionOptions(
-                                      flags: InteractiveFlag.all,
-                                    ),
-                                  ),
-                                  children: [
-                                    TileLayer(
-                                      urlTemplate:
-                                          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                                      userAgentPackageName:
-                                          "com.example.app",
-                                    ),
-                                    MarkerLayer(
-                                      markers: [
-                                        Marker(
-                                          point:
-                                              LatLng(center.lat, center.lng),
-                                          child: const Icon(
-                                            Icons.location_on,
-                                            color: Colors.red,
-                                            size: 40,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            _buildFooterInfo(Icons.location_on_outlined,
-                                center.address),
-                            const SizedBox(height: 12),
-                            _buildFooterInfo(Icons.phone, center.phone),
-                            const SizedBox(height: 12),
-                            _buildFooterInfo(Icons.access_time, center.hours),
-                            const SizedBox(height: 20),
-                          ],
-                        ),
-                      ),
-                    ],
+          return Stack( // Usa Stack para posicionar o FloatingActionButton
+            children: [
+              Column(
+                children: [
+                  _header(context, center),
+                  Expanded(
+                    child: _infoCard(center),
                   ),
-                ),
+                ],
               ),
+              // Botão do Mapa no canto inferior direito
+              Positioned(
+                bottom: 20,
+                right: 20,
+                child: _buildMapButton(context, center), // Passa o contexto e o centro
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // HEADER COM IMAGEM DO CENTRO
+  // ===========================================================================
+  // Adicionei o BuildContext para que o BackButton funcione corretamente
+  Widget _header(BuildContext context, CenterModel center) {
+    return SafeArea(
+      bottom: false,
+      child: Container(
+        height: 260,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: NetworkImage(center.imageUrl),
+            fit: BoxFit.cover,
+          ),
+        ),
+        child: Container(
+          alignment: Alignment.topLeft,
+          padding: const EdgeInsets.all(15),
+          child: const CircleAvatar(
+            backgroundColor: Colors.black54,
+            child: BackButton(color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // CARD DE INFORMAÇÕES (COM ITENS ACEITOS)
+  // ===========================================================================
+  Widget _infoCard(CenterModel center) {
+    // ⭐️ Usa o getter 'items' para pegar o campo 'recebe'
+    final itemsList = center.recebe.isEmpty
+          ? "Nenhum item especificado."
+          : center.recebe.join(', ');
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(30),
+          topRight: Radius.circular(30),
+        ),
+      ),
+      padding: const EdgeInsets.all(22),
+      child: ListView(
+        children: [
+          Text(
+            center.name,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
             ),
           ),
+
+          const SizedBox(height: 16),
+
+          // ⭐️ Usa o getter 'hours'
+          _infoRow(Icons.access_time, "Horário:", center.hours),
+          const SizedBox(height: 12),
+
+          // ⭐️ Usa o getter 'address'
+          _infoRow(Icons.location_on, "Endereço:", center.address),
+          const SizedBox(height: 12),
+          
+          // ⭐️ Novo: Itens que o Centro Aceita (usando o getter 'items')
+          _infoRow(Icons.check_circle_outline, "Itens Aceitos:", itemsList),
+          const SizedBox(height: 12),
+
+          const Divider(height: 30),
+
+          const Text(
+            "Sobre o Centro",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // ⭐️ Usa o getter 'description'
+          Text(
+            center.description,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 100), // Espaço para o FAB
         ],
       ),
     );
   }
 
-  Widget _buildFooterInfo(IconData icon, String text) {
+  // ===========================================================================
+  // LINHA GENÉRICA DE ÍCONE + TEXTO (MANTIDA)
+  // ===========================================================================
+  Widget _infoRow(IconData icon, String title, String value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Colors.white, size: 22),
-        const SizedBox(width: 12),
+        Icon(icon, size: 22, color: AppColors.bannerBlue),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              height: 1.2,
+          child: RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
+              children: [
+                TextSpan(
+                  text: "$title ",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                TextSpan(text: value),
+              ],
             ),
-          ),
         ),
-      ],
-    );
+      ),
+    ]);
+  }
+
+  // ===========================================================================
+  // BOTÃO PARA ABRIR NO GOOGLE MAPS (Ação corrigida)
+  // ===========================================================================
+  Widget _buildMapButton(BuildContext context, CenterModel center) {
+    // ⭐️ Usa o getter 'location'
+    final bool isLocationValid = center.location.latitude != 0 || center.location.longitude != 0;
+
+  return FloatingActionButton.extended(
+    backgroundColor: AppColors.bannerBlue,
+    icon: const Icon(Icons.map),
+    label: const Text("Ver no mapa"),
+    // Chama a função corrigida se a localização for válida
+    onPressed: isLocationValid 
+      ? () => _openMap(center.location, context) 
+      : null, // Desabilita se não houver localização
+  );
   }
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "129535976426",
+    "project_id": "feig-9117d",
+    "storage_bucket": "feig-9117d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:129535976426:android:493401073e6e2b2732c893",
+        "android_client_info": {
+          "package_name": "com.example.feig_extensao_bd"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPKM9-_w-Qqw9RufxzGiJ7-tIm_mCOstI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

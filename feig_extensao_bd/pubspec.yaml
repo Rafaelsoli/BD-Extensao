@@ -36,11 +36,21 @@ dependencies:
   persistent_bottom_nav_bar: ^6.2.1
   table_calendar: ^3.2.0
   sqflite: ^2.4.2
-
+  firebase_core: ^4.2.1
+  firebase_auth: ^6.1.2
+  cloud_firestore: ^6.1.0
+  flutter_riverpod: ^2.4.6
+  geocoding: ^4.0.0
+  intl: ^0.20.2
+  flutter_localization: ^0.3.3
+  image_picker: ^1.2.1
+  firebase_storage: ^13.0.4
+  url_launcher: ^6.3.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -56,6 +66,7 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
      - lib/assets/logo_triangulo.png
+     - lib/assets/logo_triangulo_brown.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

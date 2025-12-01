@@ -1,11 +1,11 @@
-// lib/pages/home.dart
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'Telas/Utils/app_colors.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // 👈 NOVA IMPORTAÇÃO NECESSÁRIA
+
 import '../models/campaign_model.dart';
-import '../models/center_model.dart'; 
-import 'Database/centers_data.dart';
-import 'Telas/Details/campaign_detail_page.dart';
+import '../models/center_model.dart';
 import 'Telas/Details/center_detail_page.dart';
+import 'Telas/Utils/app_colors.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,233 +15,274 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Dados das Campanhas (Banner Superior)
-  final List<CampaignModel> campaigns = [
-    CampaignModel(
-      title: "Campanha do\nAgasalho",
-      description: "Mês de Setembro",
-      image: "assets/campaign1.png",
-    ),
-    CampaignModel(
-      title: "Doação de\nAlimentos",
-      description: "Mês de Outubro",
-      image: "assets/campaign2.png",
-    ),
-  ];
-
   int currentBanner = 0;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.headerBlue,
-      
-      body: Column(
-        children: [
-          _buildCustomHeader(),
+    // 🚨 StreamBuilder Principal para gerenciar o estado de autenticação
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.userChanges(),
+      builder: (context, authSnapshot) {
+        final user = authSnapshot.data;
+        final isLoggedIn = user != null;
 
-          Expanded(
-            child: Container(
-              decoration: const BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    const SizedBox(height: 25),
-                    
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        "Campanhas:",
-                        style: TextStyle(
-                          fontSize: 18, 
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
+        return Scaffold(
+          backgroundColor: AppColors.headerBlue,
+          body: Column(
+            children: [
+              _buildCustomHeader(),
+
+              Expanded(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(30),
+                      topRight: Radius.circular(30),
                     ),
+                  ),
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      const SizedBox(height: 25),
 
-                    const SizedBox(height: 15),
-
-                    // Carrossel de Banners
-                    SizedBox(
-                      height: 190,
-                      child: PageView.builder(
-                        controller: PageController(viewportFraction: 0.92),
-                        itemCount: campaigns.length,
-                        onPageChanged: (index) => setState(() => currentBanner = index),
-                        itemBuilder: (context, index) {
-                          return _buildBannerCard(campaigns[index]);
-                        },
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Indicadores (Bolinhas)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        campaigns.length, 
-                        (index) => Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: index == currentBanner 
-                                ? AppColors.bannerBlue 
-                                : Colors.grey.shade400,
-                            shape: BoxShape.circle,
+                      // ⭐️ NOVIDADE: Saudação personalizada (Nome do usuário)
+                      if (isLoggedIn) _buildUserGreeting(user.uid),
+                      
+                      const SizedBox(height: 20),
+                      
+                      // ➡️ Campanhas só aparecem se o usuário estiver logado
+                      if (isLoggedIn) ...[
+                        _sectionTitle("Campanhas ativas:"),
+                        const SizedBox(height: 15), 
+                        _buildCampaignCarousel(),
+                        const SizedBox(height: 30), 
+                      ],
+                      
+                      // ➡️ Mensagem alternativa se não estiver logado
+                      if (!isLoggedIn) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            "Faça login para ver as campanhas de doação disponíveis!",
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                        const SizedBox(height: 30), 
+                      ],
 
-                    const SizedBox(height: 25),
-                    
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        "Centros de Doação Próximos a Você:",
-                        style: TextStyle(
-                          fontSize: 17, 
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // Lista de Centros de Doação
-                    ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: centersData.length,
-                      itemBuilder: (context, index) {
-                        return _buildCenterCard(index);
-                      },
-                    ),
-                    
-                    const SizedBox(height: 20),
-                  ],
+                      _sectionTitle("Centros de coleta:"),
+                      const SizedBox(height: 15),
+                      _buildCentersList(),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // HEADER
-  // ---------------------------------------------------------------------------
+  // ============================================
+  // NOVO WIDGET: SAUDAÇÃO PERSONALIZADA
+  // ============================================
+  Widget _buildUserGreeting(String uid) {
+    // Busca o documento 'voluntarios/{uid}' para obter o nome
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('voluntarios').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        String userName = 'Voluntário'; // Padrão
+        
+        if (snapshot.hasData && snapshot.data!.exists) {
+          final data = snapshot.data!.data() as Map<String, dynamic>?;
+          if (data != null && data.containsKey('nome')) {
+            userName = data['nome'] ?? 'Voluntário';
+            
+            // Capitaliza apenas a primeira palavra para ficar mais limpo
+            final firstName = userName.split(' ').first;
+            userName = firstName;
+          }
+        }
+        
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            // Saudação amigável e forte
+            'Olá, $userName!',
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ============================================
+  // HEADER (sem mudanças)
+  // ============================================
   Widget _buildCustomHeader() {
     return Container(
-      width: double.infinity,
-      height: 140, 
-      color: AppColors.headerBlue, 
+      height: 140,
+      color: AppColors.headerBlue,
       alignment: Alignment.center,
       child: SafeArea(
         bottom: false,
-        child: Container(
-          width: 50,
-          height: 40,
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage('assets/logo_triangulo.png'), 
-              fit: BoxFit.contain,
-            ),
-          ),
-          child: const Icon(Icons.change_history, size: 40, color: Colors.white),
+        child: Image.asset(
+          'lib/assets/logo_triangulo.png',
+          height: 50,
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // BANNER
-  // ---------------------------------------------------------------------------
-  Widget _buildBannerCard(CampaignModel campaign) {
+  // ============================================
+  // SECTION TITLE (sem mudanças)
+  // ============================================
+  Widget _sectionTitle(String text) {
+    // Mantido para os Centros de Coleta e o título de "Campanhas" (se logado)
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textPrimary,
+        ),
+      ),
+    );
+  }
+
+  // ============================================
+  // CAMPANHAS — FIREBASE (Sem mudanças, exceto onde é chamado)
+  // ============================================
+  Widget _buildCampaignCarousel() {
+    return SizedBox(
+      height: 220,
+      child: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('campanhas')
+            .where('ativo', isEqualTo: true)
+            .orderBy('inicio')
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Text(
+                  "Erro ao carregar Campanhas: ${snapshot.error}", 
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+            );
+          }
+
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.bannerBlue),
+            );
+          }
+
+          final docs = snapshot.data!.docs;
+
+          if (docs.isEmpty) {
+            return const Center(
+              child: Text("Nenhuma campanha ativa."),
+            );
+          }
+
+          final campaigns = docs
+              .map((d) => CampaignModel.fromFirestore(d.data() as Map<String, dynamic>, d.id))
+              .toList();
+
+          return Column(
+            children: [
+              SizedBox(
+                height: 190,
+                child: PageView.builder(
+                  controller: PageController(viewportFraction: 0.92),
+                  itemCount: campaigns.length,
+                  onPageChanged: (i) => setState(() => currentBanner = i),
+                  itemBuilder: (context, index) =>
+                      _buildCampaignCard(campaigns[index]),
+                ),
+              ),
+              const SizedBox(height: 10), 
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  campaigns.length,
+                  (i) => Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color:
+                          currentBanner == i ? AppColors.bannerBlue : Colors.grey,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ... (buildCampaignCard e buildCentersList permanecem os mesmos) ...
+
+  // ============================================
+  // CARD DE CAMPANHA (Sem mudanças)
+  // ============================================
+  Widget _buildCampaignCard(CampaignModel campaign) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CampaignDetailPage(campaign: campaign),
-          ),
-        );
+        // Navigator.push... (Deixado comentado conforme original)
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: AppColors.bannerBlue,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           gradient: const LinearGradient(
+            colors: [Color(0xFF4B8CB3), AppColors.bannerBlue],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF4B8CB3), AppColors.bannerBlue],
           ),
         ),
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    campaign.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    campaign.description,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const Spacer(),
-                  const Text(
-                    "Aqueça corações, ❤️\ndoe agasalhos.",
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
+            Text(
+              campaign.titulo,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            Positioned(
-              right: 10,
-              bottom: 0,
-              top: 20,
-              child: Image.asset(
-                campaign.image,
-                fit: BoxFit.contain,
-                errorBuilder: (c, o, s) =>
-                    const Icon(Icons.checkroom, size: 80, color: Colors.white24),
+            const SizedBox(height: 4),
+            Expanded(
+              child: Text(
+                campaign.descricao,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                ),
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -250,99 +291,97 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // CENTER CARD (CORRIGIDO)
-  // ---------------------------------------------------------------------------
-  Widget _buildCenterCard(int index) {
-    final center = centersData[index];
+  // ============================================
+  // CENTROS — FIREBASE (Sem mudanças)
+  // ============================================
+  Widget _buildCentersList() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('coletas')
+          .orderBy('nome')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 40),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.bannerBlue),
+            ),
+          );
+        }
 
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CenterDetailPage(centerIndex: index),
-          ),
-        );
-      },
-      child: Container(
-        color: Colors.transparent,
-        margin: const EdgeInsets.only(bottom: 20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 130,
-              height: 90,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset(
-                  center.image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey[300],
-                      child: const Icon(Icons.image_not_supported, color: Colors.grey),
-                    );
-                  },
+        final docs = snapshot.data!.docs;
+
+        if (docs.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text("Nenhum centro encontrado."),
+          );
+        }
+
+        final centers = docs
+            .map((d) => CenterModel.fromFirestore(d.data() as Map<String, dynamic>, d.id))
+            .toList();
+
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: centers.length,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemBuilder: (context, index) {
+            final center = centers[index];
+
+            return GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CenterDetailPage(centerId: center.id),
+                  ),
+                );
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 18),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.network(
+                        center.imageUrl,
+                        width: 120,
+                        height: 80,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                           return Container(
+                            width: 120,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[300],
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(Icons.location_city, color: Colors.grey),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        center.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            
-            const SizedBox(width: 14),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 2),
-                  Text(
-                    center.name,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  
-                  RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
-                        fontSize: 12, 
-                        color: AppColors.textSecondary,
-                        fontFamily: 'Segoe UI',
-                      ),
-                      children: [
-                        const TextSpan(text: "Horário de funcionamento: "),
-                        TextSpan(text: center.hours),
-                        const TextSpan(
-                          text: "  Aberto",
-                          style: TextStyle(
-                            color: AppColors.statusOpen,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 }
